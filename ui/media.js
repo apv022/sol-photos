@@ -9,7 +9,7 @@ export function tile(item, open) {
   const name = item.path.split('/').pop();
   b.setAttribute('aria-label', 'Open ' + item.path);
   b.onclick = () => open(item);
-  if (['image/jpeg','image/gif','image/png'].includes(item.type)) {
+  if (item.local && ['image/jpeg','image/gif','image/png'].includes(item.type)) {
     const img = document.createElement('img');
     img.alt = '';
     img.loading = 'lazy';

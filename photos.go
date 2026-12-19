@@ -36,18 +36,36 @@ var ManifestJSON []byte
 var assets embed.FS
 
 type item struct {
-	Path  string `json:"path"`
-	Type  string `json:"type"`
-	Blob  string `json:"blob"`
-	Size  int64  `json:"size"`
-	Mtime int64  `json:"mtime"`
-	From  string `json:"from,omitempty"`
+	Path      string `json:"path"`
+	Type      string `json:"type"`
+	Blob      string `json:"blob"`
+	Size      int64  `json:"size"`
+	Mtime     int64  `json:"mtime"`
+	From      string `json:"from,omitempty"`
+	Local     bool   `json:"local"`
+	Cached    bool   `json:"cached,omitempty"`
+	Available *bool  `json:"available,omitempty"`
 }
 
 var formats = map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp", ".heic": "image/heic", ".avif": "image/avif", ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".m4v": "video/mp4"}
 
+const imported = "Nextcloud Import/Photos"
+
+// Prefer an on-device copy, then the personal Photos path. Break ties
+// deterministically so a different walk order does not change the tile.
+func prefer(a, b item) bool {
+	if a.Local != b.Local {
+		return a.Local
+	}
+	personal := strings.HasPrefix(a.Path, "Photos/")
+	if personal != strings.HasPrefix(b.Path, "Photos/") {
+		return personal
+	}
+	return a.Path < b.Path
+}
+
 func media(p string) string {
-	if !fs.ValidPath(p) || !strings.HasPrefix(p, "Photos/") {
+	if !fs.ValidPath(p) || !(strings.HasPrefix(p, "Photos/") || strings.HasPrefix(p, imported+"/")) {
 		return ""
 	}
 	return formats[strings.ToLower(path.Ext(p))]
@@ -74,7 +92,8 @@ func (g *gallery) list(ctx context.Context, c sol.Call) (any, error) {
 		return nil, sol.Errorf("forbidden", "private gallery")
 	}
 	result := []item{}
-	dirs := []string{"Photos"}
+	dirs := []string{"Photos", imported}
+	byBlob := make(map[string]int)
 	for len(dirs) > 0 {
 		dir := dirs[0]
 		dirs = dirs[1:]
@@ -93,8 +112,15 @@ func (g *gallery) list(ctx context.Context, c sol.Call) (any, error) {
 				dirs = append(dirs, e.Path)
 				continue
 			}
-			if typ := media(e.Path); typ != "" {
+			if typ := media(e.Path); typ != "" && e.Blob != "" {
 				e.Type = typ
+				if i, ok := byBlob[e.Blob]; ok {
+					if prefer(e, result[i]) {
+						result[i] = e
+					}
+					continue
+				}
+				byBlob[e.Blob] = len(result)
 				result = append(result, e)
 			}
 		}
@@ -117,16 +143,24 @@ func (g *gallery) serve(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if f.Available != nil && !*f.Available {
+		http.Error(w, "Original unavailable. Reconnect and try again.", http.StatusServiceUnavailable)
+		return
+	}
 	b := &blobReader{ctx: r.Context(), api: g.api, hash: f.Blob, from: f.From, size: f.Size}
 	defer b.Close()
 	if r.URL.Path == "/thumb" {
+		// A stale tile must not fetch a remote original after eviction.
+		if !f.Cached {
+			http.NotFound(w, r)
+			return
+		}
 		t := g.thumbnail(r.Context(), b)
 		if t == nil {
 			http.NotFound(w, r)
 			return
 		}
 		w.Header().Set("Content-Type", "image/jpeg")
-		w.Header().Set("Cache-Control", "private, max-age=3600")
 		w.Write(t)
 		return
 	}

@@ -12,7 +12,7 @@ function status() {
   $('off').hidden = !s.on;
   $('choose').textContent = s.on ? 'Album and access' : 'Enable backup';
   $('wifi').checked = s.wifi;
-  $('state').textContent = s.message + ' · ' + s.queued + ' queued · ' + s.done + ' uploaded to Files';
+  $('state').textContent = s.message + ' · ' + s.queued + ' queued · ' + s.done + ' saved in Files on this device';
 }
 $('choose').onclick = () => native.photoChoose($('wifi').checked);
 $('off').onclick = () => { native.photoOff(); status(); };
@@ -61,7 +61,7 @@ async function refresh() {
   $('refresh').disabled = true;
   try {
     items = (await call('photos.list', {})).items;
-    $('summary').textContent = items.length ? items.length + ' in SolDrive/Photos' : 'No photos yet. Add a photo or video to SolDrive/Photos.';
+    $('summary').textContent = items.length ? items.length + ' unique items in Photos and Nextcloud Import/Photos' : 'No photos yet. Add a photo or video to SolDrive/Photos.';
     $('timeline').replaceChildren();
     cursor = 0;
     day = null;

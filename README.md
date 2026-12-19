@@ -1,9 +1,14 @@
 # Sol Photos
 
-Open Photos from Sol. Files owns the originals in SolDrive/Photos.
+This is a staged app. Files owns the originals in SolDrive/Photos and
+SolDrive/Nextcloud Import/Photos. Identical Files blob hashes produce one tile.
+An on-device copy wins, followed by a path under Photos, then alphabetical order.
+This changes the view only. It never deletes, moves or uploads a duplicate.
+An online-only item shows its filename until you open it.
 Photos rebuilds a timeline from files.list on open and Refresh, newest Files modification first.
 Open an item to preview it or download the original. Video playback depends on browser codecs.
-The mobile controls are supplied by the existing Android shell.
+Camera controls require a compatible shell. Saving to Files on one device does
+not confirm recovery from an Anchor. Keep your independent camera backup.
 
 The module uses only the public Sol SDK and embedded UI kit. Its photos.list action is for
 the owner. It resolves every media request through files.read with a validated path and
@@ -14,5 +19,5 @@ Large galleries paginate rendering in groups of 120. Listing still visits each d
 The app does not extract EXIF or rotate thumbnails based on EXIF orientation.
 
 Run `make check`. For integration use a Go workspace containing Sol and this module.
-From Sol run `make browser-test` and `go test -race ./internal/e2e -run TestPhotosAcrossDevices`.
-Sol builds and ships Photos with the other builtins. No separate installation is needed.
+A test host must register Photos and run its browser suite explicitly. The
+current Sol checkout does not bundle Photos or include TestPhotosAcrossDevices.
