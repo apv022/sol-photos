@@ -10,6 +10,7 @@ function status() {
   if (typeof s.on !== 'boolean') return;
   $('backup').hidden = false;
   $('off').hidden = !s.on;
+  $('choose').textContent = s.on ? 'Album and access' : 'Enable backup';
   $('wifi').checked = s.wifi;
   $('state').textContent = s.message + ' · ' + s.queued + ' queued · ' + s.done + ' uploaded to Files';
 }
