@@ -1,0 +1,15 @@
+{
+  "id": "photos",
+  "name": "Photos",
+  "version": "0.1.0",
+  "description": "Browse photos and videos in SolDrive/Photos.",
+  "exec": "builtin:photos",
+  "ui": "/",
+  "icon": "icon.svg",
+  "scopes": ["actions", "blobs"],
+  "runs_on": ["any"],
+  "actions": [
+    {"name": "photos.list", "description": "Rebuild the timeline from Files, newest first.",
+     "input": {"type": "object"}, "effect": "read", "columns": ["path", "size", "mtime"]}
+  ]
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Photos</title>
+<link rel="stylesheet" href="/kit/tokens.css">
+<link rel="stylesheet" href="/kit/kit.css">
+<link rel="stylesheet" href="/app.css">
+<header><sol-nav></sol-nav><h1>Photos</h1><button id="refresh" class="ghost">Refresh</button></header>
+<main>
+<section id="backup" hidden>
+<h2>Camera backup</h2>
+<p>Copies photos and videos directly inside one folder into SolDrive. Choose DCIM/Camera to include new shots. Originals stay on this phone.</p>
+<label><input id="wifi" type="checkbox" checked> Import on Wi-Fi only</label>
+<p>Files syncs separately using Sol’s network settings. Android schedules checks and may delay them. After a force-stop, reopen Sol.</p>
+<button class="primary" id="choose">Choose folder</button> <button class="ghost" id="off">Turn off</button>
+<p role="status" id="state"></p>
+</section>
+<p id="summary" role="status"></p>
+<div id="timeline"></div>
+<button id="more" hidden>Show more</button>
+</main>
+<dialog aria-labelledby="name">
+<div class="bar"><strong id="name"></strong><button id="close" autofocus>Close</button></div>
+<div id="preview"></div>
+<a id="download" download>Download original</a>
+</dialog>
+<script type="module" src="/app.js"></script>
+</html>
