@@ -4,7 +4,7 @@ import {source, isVideo, describe} from './media.js';
 import {frame} from './posters.js';
 
 export function viewer(els, {request = (u, o) => fetch(u, o), native = window.SolAndroid, posters = null, saved = () => {}} = {}) {
-  let current = 0, item = null;
+  let current = 0, item = null, pending;
   const say = (text, {retry = false, external = false} = {}) => {
     els.notice.textContent = text;
     els.notice.hidden = !text;
@@ -32,7 +32,8 @@ export function viewer(els, {request = (u, o) => fetch(u, o), native = window.So
     const src = source(it);
     loading('Opening video…');
     let head = null;
-    try { head = await request(src, {method: 'HEAD', cache: 'no-store'}); } catch { head = null; }
+    pending = new AbortController();
+    try { head = await request(src, {method: 'HEAD', cache: 'no-store', signal:pending.signal}); } catch { head = null; }
     if (token !== current) return;
     if (!head?.ok) els.download.hidden = true;
     if (!head) { loading(''); say('Can’t reach Sol on this device. Check that Sol is running and try again.', {retry: true}); return; }
@@ -85,7 +86,8 @@ export function viewer(els, {request = (u, o) => fetch(u, o), native = window.So
     v.play()?.catch?.(() => {});
   }
 
-  function show(it) {
+  function show(it, adjacent = false) {
+    close();
     item = it;
     const token = ++current;
     say('');
@@ -94,6 +96,13 @@ export function viewer(els, {request = (u, o) => fetch(u, o), native = window.So
     els.download.href = source(it) + '&download=1';
     els.download.hidden = false;
     els.preview.replaceChildren();
+    if (isVideo(it) && adjacent) {
+      const play = document.createElement('button');
+      play.textContent = 'Play video';
+      play.onclick = () => { if (current === token) show(it); };
+      els.preview.replaceChildren(play);
+      return;
+    }
     if (isVideo(it)) return video(it, token);
     const img = document.createElement('img');
     img.alt = describe(it);
@@ -103,12 +112,39 @@ export function viewer(els, {request = (u, o) => fetch(u, o), native = window.So
   }
 
   function close() {
+    pending?.abort();
     current++;
     item = null;
+    for (const img of els.preview.querySelectorAll('img')) img.removeAttribute('src');
     for (const v of els.preview.querySelectorAll('video')) { v.pause(); v.removeAttribute('src'); v.load(); }
     els.preview.replaceChildren();
     say('');
     loading('');
   }
   return {show, close};
+}
+
+// Gestures never compete with native video controls or a multi-touch zoom.
+export function navigate(dialog, preview, previous, next, move) {
+  previous.onclick = () => move(-1);
+  next.onclick = () => move(1);
+  dialog.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest('video,input,select')) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    move(e.key === 'ArrowLeft' ? -1 : 1);
+  });
+  let start;
+  preview.addEventListener('touchstart', e => {
+    start = e.touches.length === 1 && !e.target.closest('video,button') ? e.touches[0] : null;
+  }, {passive:true});
+  preview.addEventListener('touchcancel', () => { start=null; });
+  preview.addEventListener('touchend', e => {
+    const from=start;
+    start=null;
+    if (!from || e.touches.length || window.visualViewport?.scale>1) return;
+    const touch=e.changedTouches[0];
+    const dx=touch.clientX-from.clientX, dy=touch.clientY-from.clientY;
+    if (Math.abs(dx)>48 && Math.abs(dx)>2*Math.abs(dy)) move(dx<0 ? 1 : -1);
+  }, {passive:true});
 }

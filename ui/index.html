@@ -24,11 +24,13 @@
 </div>
 <p id="summary" role="status"></p>
 <div id="timeline"></div>
-<button id="more" hidden>Show more</button>
+
 </main>
 <dialog aria-labelledby="name">
 <div class="bar"><strong id="name"></strong><button id="close" autofocus>Close</button></div>
 <div id="preview"></div>
+<div class="step"><button id="prev" aria-label="Previous item">‹ Previous</button>
+<span id="position" aria-live="polite"></span><button id="next" aria-label="Next item">Next ›</button></div>
 <div id="loading" hidden><progress id="progress"></progress><span id="loaded" role="status"></span></div>
 <p id="notice" role="alert" hidden></p>
 <div class="controls"><button id="retry" class="ghost" hidden>Try again</button><button id="external" class="ghost" hidden>Open original</button><a id="download" download>Download original</a></div>

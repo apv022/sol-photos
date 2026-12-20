@@ -97,6 +97,7 @@ func TestGallery(t *testing.T) {
 		url, self, agent string
 		code             int
 	}{
+		{"/timeline", "1", "", 200}, {"/timeline", "", "", 404}, {"/timeline", "1", "agent", 404},
 		{"/original" + q, "1", "", 200}, {"/thumb" + q, "1", "", 200}, {"/original" + q, "", "", 404},
 		{"/original" + q, "1", "agent", 404}, {"/original" + q + "x", "1", "", 404},
 		{"/original?path=Photos/../one.png&v=" + blob.Hash, "1", "", 404},

@@ -82,6 +82,8 @@ func media(p string) string {
 
 type gallery struct {
 	sourceMu sync.Mutex
+	recent   [2]*snapshot
+	scans    chan struct{}
 	feed     string
 	pos      uint64
 	sources  map[string]map[source]bool
@@ -105,6 +107,15 @@ func (g *gallery) list(ctx context.Context, c sol.Call) (any, error) {
 	if !c.Caller.Self || c.Caller.IsAgent() {
 		return nil, sol.Errorf("forbidden", "private gallery")
 	}
+	result, err := g.collect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(result, func(i, j int) bool { return newest(result[i], result[j]) })
+	return map[string]any{"items": result, "backup_format": 2}, nil
+}
+
+func (g *gallery) collect(ctx context.Context) ([]item, error) {
 	result := []item{}
 	dirs := []string{"Photos", imported}
 	byBlob := make(map[string]int)
@@ -165,8 +176,7 @@ func (g *gallery) list(ctx context.Context, c sol.Call) (any, error) {
 		}
 		classify(p, paths[p.Blob])
 	}
-	sort.SliceStable(result, func(i, j int) bool { return newest(result[i], result[j]) })
-	return map[string]any{"items": result, "backup_format": 2}, nil
+	return result, nil
 }
 
 // Resolve through Files on each request. A supplied hash alone is never authority.
@@ -304,7 +314,7 @@ func handler(api sol.API) http.Handler {
 	if err != nil {
 		panic(err)
 	}
-	g := &gallery{api: api, probes: make(chan struct{}, 4), slots: make(chan struct{}, 1), thumbs: map[string][]byte{}}
+	g := &gallery{api: api, scans: make(chan struct{}, 1), probes: make(chan struct{}, 4), slots: make(chan struct{}, 1), thumbs: map[string][]byte{}}
 	actions := sol.NewActions(m)
 	actions.Handle("photos.list", g.list)
 	actions.Handle("photos.record_source", g.record)
@@ -312,6 +322,7 @@ func handler(api sol.API) http.Handler {
 	mux.Handle("POST /_sol/actions/", actions)
 	mux.HandleFunc("GET /original", g.serve)
 	mux.HandleFunc("GET /thumb", g.serve)
+	mux.HandleFunc("GET /timeline", g.timeline)
 	mux.Handle("GET /sol.js", http.FileServerFS(js.FS))
 	mux.Handle("GET /kit/", http.StripPrefix("/kit/", http.FileServerFS(kit.FS)))
 	ui, _ := fs.Sub(assets, "ui")

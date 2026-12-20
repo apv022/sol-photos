@@ -1,8 +1,8 @@
 import '/kit/kit.js';
-import {call} from '/sol.js';
-import {tile, order, dayKey, dayLabel, matches, FILTERS} from './media.js';
+import {selection, pages, thumbnails, timeline} from './timeline.js';
+import {tile, FILTERS} from './media.js';
 import {queue, load, save} from './posters.js';
-import {viewer} from './viewer.js';
+import {viewer,navigate} from './viewer.js';
 
 const $ = id => document.getElementById(id);
 const native = window.SolAndroid;
@@ -36,85 +36,115 @@ const view = viewer({
   saved: async (item, found) => {
     await save(item.blob, found);
     for (const old of document.querySelectorAll('.tile')) {
-      if (old.dataset.blob === item.blob) old.replaceWith(makeTile(item));
+      if (old.dataset.blob === item.blob) {
+        old.release?.();
+        old.replaceWith(makeTile(item, Number(old.dataset.index)));
+      }
     }
   },
 });
-function open(item) {
-  view.show(item);
-  if (!dialog.open) dialog.showModal();
+const images=thumbnails();
+const makeTile = (item,index) => {
+  const b=tile(item, () => open(item,index), {probeCache:!!native?.photoStatus,posters,thumbnails:images});
+  b.dataset.index=index;
+  return b;
+};
+let filter=sessionStorage.getItem('photos.filter') || 'all';
+let source, data, rows=[], dispose, current=0, token=0, restore=0, refreshLater=false;
+const offsets = new Map();
+const key = () => JSON.stringify([filter,$('album').value]);
+let activeKey;
+function display(item,index,adjacent) {
+  current=index;
+  $('prev').disabled=index===0;
+  $('next').disabled=index===rows.length-1;
+  $('position').textContent=(index+1)+' / '+rows.length;
+  view.show(item,adjacent);
 }
-$('close').onclick = () => dialog.close();
-dialog.onclose = () => { if (!dialog.open) view.close(); };
-const makeTile = item => tile(item, open, {probeCache: !!native?.photoStatus, posters});
-
-let filter = sessionStorage.getItem('photos.filter') || 'all';
-for (const [id, label] of FILTERS) {
+function open(item,index) {
+  restore=scrollY;
+  history.pushState({photo:true},'',location.href);
+  dialog.showModal();
+  display(item,index,false);
+}
+navigate(dialog,$('preview'),$('prev'),$('next'),async delta=>{
+  const index=current+delta;
+  if (!dialog.open || index<0 || index>=rows.length) return;
+  const change=++token;
+  try {
+    const item=await data.get(index);
+    if (change===token && dialog.open) display(item,index,true);
+  } catch {
+    if (change===token) {
+      $('notice').textContent='Could not open this item. Close the viewer and refresh Photos.';
+      $('notice').hidden=false;
+    }
+  }
+});
+function back() {
+  if (history.state?.photo) history.back();
+  else dialog.close();
+}
+$('close').onclick=back;
+dialog.oncancel=e=>{ e.preventDefault(); back(); };
+addEventListener('popstate',()=>{ if (dialog.open) dialog.close(); });
+dialog.onclose=()=>{
+  if (dialog.open) return;
+  token++;
+  view.close();
+  scrollTo(0,restore);
+  if (refreshLater) { refreshLater=false; refresh(); }
+};
+for (const [id,label] of FILTERS) {
   const b = document.createElement('button');
-  b.type = 'button';
-  b.textContent = label;
-  b.dataset.filter = id;
-  b.onclick = () => { filter = id; sessionStorage.setItem('photos.filter', id); show(); };
+  b.type='button';
+  b.textContent=label;
+  b.dataset.filter=id;
+  b.onclick=()=>{filter=id; sessionStorage.setItem('photos.filter',id); show();};
   $('filters').append(b);
 }
-
-let items = [], cursor = 0, day, grid;
-function more() {
-  for (const item of items.slice(cursor, cursor + 120)) {
-    const key = dayKey(item);
-    if (day !== key || !grid) {
-      day = key;
-      const h = document.createElement('h2');
-      h.textContent = dayLabel(key);
-      grid = document.createElement('div');
-      grid.className = 'grid';
-      $('timeline').append(h, grid);
-    }
-    grid.append(makeTile(item));
-    cursor++;
-  }
-  $('more').hidden = cursor >= items.length;
-}
-let all = [];
 function show() {
-  for (const b of $('filters').children) b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
-  const album = $('album').value;
-  items = order(all.filter(i => matches(i, filter) && (!album || i.albums.includes(album))));
-  const empty = all.length ? 'Nothing here yet.' : 'No photos yet. Add a photo or video to SolDrive/Photos.';
-  $('summary').textContent = items.length ? items.length + (items.length === 1 ? ' item' : ' items') : empty;
-  $('timeline').replaceChildren();
-  cursor = 0;
-  day = null;
-  grid = null;
-  more();
+  if (!source || dialog.open) return;
+  if (activeKey) offsets.set(activeKey,scrollY);
+  activeKey=key();
+  dispose?.();
+  for (const b of $('filters').children) b.setAttribute('aria-pressed',String(b.dataset.filter===filter));
+  rows=selection(source.index,filter,$('album').value);
+  data=pages(source.snapshot,rows,source.batch);
+  const empty=source.index.length ? 'Nothing here yet.' : 'No photos yet. Add a photo or video to SolDrive/Photos.';
+  $('summary').textContent=rows.length ? rows.length+(rows.length===1?' item':' items') : empty;
+  dispose=timeline($('timeline'),rows,data,makeTile,()=>{ $('summary').textContent='Refresh Photos to load this part of the timeline.'; });
+  scrollTo(0,offsets.get(activeKey)||0);
 }
-$('album').onchange = show;
-let again = false;
+$('album').onchange=show;
+let again=false;
 async function refresh() {
   status();
-  if ($('refresh').disabled) { again = true; return; }
-  $('refresh').disabled = true;
+  if (dialog.open) { refreshLater=true; return; }
+  if ($('refresh').disabled) { again=true; return; }
+  $('refresh').disabled=true;
   try {
-    all = (await call('photos.list', {})).items;
-    const prior = $('album').value;
-    const counts = new Map();
-    for (const item of all) for (const label of item.albums)
-      counts.set(label, (counts.get(label) || 0) + 1);
-    $('album').replaceChildren(new Option('All albums', ''));
-    for (const label of [...counts.keys()].sort((a,b) => a.localeCompare(b)))
-      $('album').add(new Option(label + ' · ' + counts.get(label), label));
-    if (counts.has(prior)) $('album').value = prior;
-    $('filter').hidden = counts.size < 2;
-    if (counts.size < 2) $('album').value = '';
+    const response=await fetch('/timeline',{cache:'no-store'});
+    if (!response.ok) throw Error();
+    const result=await response.json();
+    if (dialog.open) { refreshLater=true; return; }
+    source=result;
+    const prior=$('album').value;
+    const counts=new Map();
+    for (const x of result.index) for (const label of x.a||[]) counts.set(label,(counts.get(label)||0)+1);
+    $('album').replaceChildren(new Option('All albums',''));
+    for (const label of [...counts.keys()].sort((a,b)=>a.localeCompare(b))) $('album').add(new Option(label+' · '+counts.get(label),label));
+    if (counts.has(prior)) $('album').value=prior;
+    $('filter').hidden=counts.size<2;
+    if (counts.size<2) $('album').value='';
     show();
   } catch {
-    $('summary').textContent = 'Could not read Photos. Check that Files is running and refresh.';
+    $('summary').textContent='Could not read Photos. Check that Files is running and refresh.';
   } finally {
-    $('refresh').disabled = false;
-    if (again) { again = false; refresh(); }
+    $('refresh').disabled=false;
+    if (again) { again=false; refresh(); }
   }
 }
-$('refresh').onclick = refresh;
-$('more').onclick = more;
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !dialog.open) refresh(); });
+$('refresh').onclick=refresh;
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden && !dialog.open) refresh(); });
 refresh();

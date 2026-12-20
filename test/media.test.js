@@ -265,3 +265,95 @@ test('Viewer: offline, removed and unsupported videos say so and keep a way out'
   v.close();
   assert.equal(els.preview.children.length,0);
 });
+
+import {pages, thumbnails, selection, layout, timeline} from '../ui/timeline.js';
+import {navigate} from '../ui/viewer.js';
+
+test('Large timeline keeps stable order and bounds mounted tiles and batch reads', async () => {
+  const index = Array.from({length:50000},(_,i)=>({t:'2024-02-01T16:00:00.000Z',f:i%2?1:2,a:['Camera']}));
+  const selected = selection(index,'camera','Camera');
+  assert.equal(selected.length,25000);
+  assert.equal(selected[64].position,129);
+  const model=layout(selected,360);
+  assert.equal(model.cols,3);
+  assert.equal(model.lines[1].start,0);
+  const requests=[];
+  const data=pages('same-session',selected,64,async url=>{
+    const q=new URL(url,location.origin).searchParams;
+    assert.equal(q.get('snapshot'),'same-session');
+    const positions=q.get('positions').split(',').map(Number);
+    assert.ok(positions.length<=64);
+    requests.push(positions);
+    return Response.json(positions);
+  });
+  assert.equal(await data.get(63),127);
+  assert.equal(await data.get(64),129);
+  assert.equal(await data.get(63),127);
+  assert.equal(requests.length,2);
+  const root=document.createElement('div');
+  root.style.width='360px';
+  root.style.position='relative';
+  document.body.prepend(root);
+  let freed=0;
+  const stop=timeline(root,selected,data,(item,n)=>{
+    const b=document.createElement('button');
+    b.textContent=item;
+    b.dataset.index=n;
+    b.release=()=>{freed++;};
+    return b;
+  },e=>{throw e;});
+  try {
+    const settle=()=>new Promise(resolve=>setTimeout(resolve,100));
+    await settle();
+    assert.ok(root.querySelectorAll('button').length<120);
+    const initial=root.querySelector('button');
+    assert.ok(initial);
+    window.scrollTo(0,root.getBoundingClientRect().top+scrollY+500000);
+    await settle();
+    assert.ok(!initial.isConnected && freed>0);
+    assert.ok(root.querySelectorAll('button').length<120);
+    assert.ok(Number(root.querySelector('button').dataset.index)>10000);
+    assert.ok(requests.length<=5);
+  } finally {stop();root.remove();window.scrollTo(0,0);}
+});
+
+test('Thumbnail work is shared, bounded and cancelled when a row leaves', async ()=>{
+  let count=0,peak=0,aborted=0;
+  const load=thumbnails((url,{signal})=>new Promise((_,reject)=>{
+    count++;peak=Math.max(peak,count);
+    signal.addEventListener('abort',()=>{count--;aborted++;reject(Error('cancelled'));});
+  }));
+  const first=load('/thumb?0',()=>{});
+  const second=load('/thumb?0',()=>{});
+  assert.equal(count,1);
+  first();
+  assert.equal(aborted,0);
+  const pending=Array.from({length:100},(_,i)=>load('/thumb?'+(i+1),()=>{}));
+  assert.equal(peak,4);
+  pending.reverse().forEach(cancel=>cancel());
+  second();
+  assert.equal(count,0);
+  assert.equal(aborted,4);
+});
+
+test('Viewer buttons, keyboard and horizontal swipe cross filtered batch boundaries', async ()=>{
+  const dialog=document.createElement('dialog'),preview=document.createElement('div');
+  const prev=document.createElement('button'),next=document.createElement('button');
+  dialog.append(preview,prev,next);
+  let index=63;
+  const calls=[];
+  const rows=selection(Array.from({length:150},(_,i)=>({f:i%2?1:2})),'screenshots','');
+  const data=pages('first',rows,64,async url=>Response.json(new URL(url,location.origin).searchParams.get('positions').split(',')));
+  navigate(dialog,preview,prev,next,delta=>calls.push(data.get(index+=delta)));
+  next.click();
+  dialog.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}));
+  const swipe=(x,y)=>{
+    preview.dispatchEvent(Object.assign(new Event('touchstart'),{touches:[{clientX:160,clientY:160}]}));
+    preview.dispatchEvent(Object.assign(new Event('touchend'),{touches:[],changedTouches:[{clientX:x,clientY:y}]}));
+  };
+  swipe(40,165);
+  swipe(150,20);
+  prev.click();
+  assert.deepEqual(await Promise.all(calls),['128','126','128','126']);
+  data.clear();
+});

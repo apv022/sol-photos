@@ -94,7 +94,7 @@ export function icon(name) {
 
 // A uniform square tile. Images use the bounded thumbnail route; videos get a play badge and
 // a poster or duration only when posters() finds one, so building a tile requests nothing big.
-export function tile(item, open, {probeCache = false, posters = null} = {}) {
+export function tile(item, open, {probeCache = false, posters = null, thumbnails = null} = {}) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'tile';
@@ -117,7 +117,8 @@ export function tile(item, open, {probeCache = false, posters = null} = {}) {
   // Android upload receipts can refer to cached blobs without a mirrored file.
   // Only /thumb may be probed automatically. It refuses uncached originals.
   if (!isVideo(item) && (item.local || item.cached || probeCache) && ['image/jpeg','image/gif','image/png'].includes(item.type)) {
-    picture(source(item, true));
+    if (thumbnails) b.release = thumbnails(source(item,true), picture);
+    else picture(source(item, true));
   }
   if (isVideo(item)) {
     const badge = document.createElement('span');
@@ -125,7 +126,7 @@ export function tile(item, open, {probeCache = false, posters = null} = {}) {
     const time = document.createElement('span');
     badge.append(icon('play'), time);
     b.append(badge);
-    posters?.(item, b, found => {
+    b.release = posters?.(item, b, found => {
       if (found.poster && !b.querySelector('img')) picture(found.poster);
       if (found.duration) {
         time.textContent = duration(found.duration);

@@ -123,7 +123,9 @@ export function queue({maker = make, store = {load, save}} = {}) {
     } finally { busy = false; }
   }
   return (item, tile, found) => {
+    let released = false;
     store.load(item.blob).then(known => {
+      if (released) return;
       if (known && (!known.failed || Date.now() - known.at < RETRY)) {
         if (known.poster || known.duration) found(known);
         return;
@@ -132,5 +134,12 @@ export function queue({maker = make, store = {load, save}} = {}) {
       if (watch) { seen.set(tile, job); watch.observe(tile); }
       else { waiting.push(job); pump(); }
     });
+    return () => {
+      released = true;
+      watch?.unobserve(tile);
+      seen.delete(tile);
+      const i = waiting.findIndex(j => j.tile === tile);
+      if (i >= 0) waiting.splice(i,1);
+    };
   };
 }

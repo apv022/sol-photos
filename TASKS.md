@@ -2,6 +2,9 @@
 ## Continuous timeline and adjacent viewer
 
 - [x] Reduce temporary allocations during cold thumbnail generation, keep one decoder and check cache again after waiting. Benchmark read, decode and cache hits.
+- [x] Replace visible pagination with snapshot batches, virtual rows and a cancelable viewport queue. Preserve the local capture clock and filters.
+- [x] Navigate adjacent items by swipe, buttons and arrow keys. Back restores the grid. Adjacent videos wait for Play.
+- [ ] Verify the integrated Android WebView and actual library performance before bundling.
 
 ## Android album backup
 - [x] Merge exact blobs across albums. Keep capture date and album labels in a private feed. Serve bounded cache-only thumbnails for Android and guard rapid reopen.

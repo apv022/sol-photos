@@ -4,7 +4,7 @@ This is a staged app. Files owns the originals in SolDrive/Photos and
 SolDrive/Nextcloud Import/Photos. Identical Files blob hashes produce one tile.
 An on-device copy wins, followed by a path under Photos, then alphabetical order.
 This changes the view only. It never deletes, moves or uploads a duplicate.
-An online-only item shows its filename until you open it.
+An online-only item shows a placeholder until you open it.
 Photos rebuilds a timeline from files.list on open and Refresh, newest capture first, grouped by local date.
 A capture time comes from the private feed, Sol's own capture name, or a verified camera or screenshot
 file name. Anything else appears under Undated. Sync and modification times never date an item.
@@ -21,7 +21,15 @@ the owner. It resolves every media request through files.read with a validated p
 matching version. Photos has no direct filesystem grant. A bounded in-memory cache holds
 up to 192 square JPEG thumbnails. Preview generation is serialized, limited to JPEG, PNG
 and GIF up to 32 MiB and 24 megapixels. Other items keep their name and download link.
-Large galleries paginate rendering in groups of 120. Listing still visits each directory.
+Scroll continuously. The viewer follows the active filter, including across batch boundaries.
+Swipe horizontally, use the arrow keys or choose Previous or Next. Back returns to the same grid position.
+A video reached through navigation waits for Play.
+
+Listing still visits each directory. The initial response carries an index of dates, filter flags
+and albums proportional to the library size. The browser keeps up to six batches of 64 full
+records and mounts only nearby rows. At most four image previews run at a time. Scrolling away
+releases their object URLs and cancels pending requests. Each cursor refers to a fixed snapshot.
+Refresh if a snapshot expires after 30 minutes of inactivity or two newer lists replace it.
 The app does not extract EXIF or rotate thumbnails based on EXIF orientation.
 
 Run `make check`. For integration use a Go workspace containing Sol and this module.
