@@ -26,15 +26,17 @@ func (s source) valid() bool {
 	if !sol.ValidHash(s.Blob) || strings.TrimSpace(s.Album) == "" || len(s.Album) > 512 || strings.ContainsAny(s.Album, "/\\") || strings.IndexFunc(s.Album, unicode.IsControl) >= 0 {
 		return false
 	}
-	if s.Captured == "" {
-		return true
-	}
+	return s.Captured == "" || validCapture(s.Captured)
+}
+
+// validCapture accepts exactly one spelling of a UTC instant or a zoneless camera wall time.
+func validCapture(c string) bool {
 	layout := captureLayout
-	if !strings.HasSuffix(s.Captured, "Z") {
+	if !strings.HasSuffix(c, "Z") {
 		layout = strings.TrimSuffix(layout, "Z")
 	}
-	t, err := time.Parse(layout, s.Captured)
-	return err == nil && t.Format(layout) == s.Captured
+	t, err := time.Parse(layout, c)
+	return err == nil && t.Format(layout) == c
 }
 
 // Refresh incrementally. Feed positions belong to this local replica.
@@ -114,7 +116,7 @@ func (g *gallery) decorate(ctx context.Context, items []item) error {
 		labels := map[string]bool{}
 		for info := range g.sources[p.Blob] {
 			labels[info.Album] = true
-			if info.Captured != "" && (p.Captured == "" || info.Captured < p.Captured) {
+			if info.Captured != "" && (p.Captured == "" || earlier(info.Captured, p.Captured)) {
 				p.Captured = info.Captured
 			}
 		}

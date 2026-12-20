@@ -18,7 +18,10 @@
 <p>Selected photos and videos go into SolDrive/Photos. Originals stay on the phone and may include location metadata. Files syncs separately. Android can delay imports. Reopen Sol after a force stop.</p>
 </details>
 </section>
+<div class="toolbar">
+<div class="segmented" id="filters" role="group" aria-label="Show"></div>
 <label id="filter" hidden>Album <select id="album"></select></label>
+</div>
 <p id="summary" role="status"></p>
 <div id="timeline"></div>
 <button id="more" hidden>Show more</button>
@@ -26,7 +29,9 @@
 <dialog aria-labelledby="name">
 <div class="bar"><strong id="name"></strong><button id="close" autofocus>Close</button></div>
 <div id="preview"></div>
-<a id="download" download>Download original</a>
+<div id="loading" hidden><progress id="progress"></progress><span id="loaded" role="status"></span></div>
+<p id="notice" role="alert" hidden></p>
+<div class="controls"><button id="retry" class="ghost" hidden>Try again</button><button id="external" class="ghost" hidden>Open original</button><a id="download" download>Download original</a></div>
 </dialog>
 <script type="module" src="/app.js"></script>
 </html>

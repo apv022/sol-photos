@@ -2,6 +2,27 @@
 n## Android album backup
 - [x] Merge exact blobs across albums. Keep capture date and album labels in a private feed. Serve bounded cache-only thumbnails for Android and guard rapid reopen.
 
+## Android timeline and video, 2026-12-20
+
+- [x] Order and group by one normalized capture time. The feed mixed UTC instants
+  with zoneless EXIF wall times and compared them as text, and the UI grouped by the
+  UTC date, so evening shots in UTC-7 landed under the next day. The UI now places
+  both kinds in the viewer's local day and sorts by the same key. Undated items were
+  in hash order. Ties now break by blob, then path.
+- [x] Date items without a feed entry only from trustworthy names: Sol's own
+  capture name, and Screenshot_, PXL_ (UTC), IMG_ and VID_ conventions. Earlier
+  backups keep the stem. Never the sync or modification time; otherwise Undated.
+- [x] Default view: newest-first timeline with local date headers, uniform square
+  tiles, All, Camera, Screenshots and Videos filters. No paths or names on tiles.
+- [x] Video tiles: play badge, and a poster and duration drawn in the page only from
+  bytes on this device (/original?cached=1), kept per blob in IndexedDB. A tap checks
+  with HEAD, then streams with progress. Offline devices, removed files and formats
+  that cannot decode get a message, Try again or Open original (SolAndroid.open).
+- [ ] Physical Pixel and Android emulator checks remain. Chromium stood in for the
+  WebView with a SolAndroid stub; see the Sol TASKS entry for the list.
+- [ ] EXIF dates read from original bytes. Only mirrored files could be read without
+  network, so results would differ by device. Revisit with a shared metadata feed.
+
 
 ## Local staging, 2026-12-19
 

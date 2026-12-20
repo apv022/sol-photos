@@ -36,17 +36,23 @@ var ManifestJSON []byte
 var assets embed.FS
 
 type item struct {
-	Captured  string   `json:"captured,omitempty"`
-	Albums    []string `json:"albums,omitempty"`
-	Path      string   `json:"path"`
-	Type      string   `json:"type"`
-	Blob      string   `json:"blob"`
-	Size      int64    `json:"size"`
-	Mtime     int64    `json:"mtime"`
-	From      string   `json:"from,omitempty"`
-	Local     bool     `json:"local"`
-	Cached    bool     `json:"cached,omitempty"`
-	Available *bool    `json:"available,omitempty"`
+	// Captured is the earliest capture time recorded for the blob in the sources feed.
+	Captured string `json:"captured,omitempty"`
+	// Taken is the normalized time the timeline sorts and groups by, from TakenFrom.
+	Taken      string   `json:"taken,omitempty"`
+	TakenFrom  string   `json:"taken_from,omitempty"`
+	Screenshot bool     `json:"screenshot,omitempty"`
+	Camera     bool     `json:"camera,omitempty"`
+	Albums     []string `json:"albums,omitempty"`
+	Path       string   `json:"path"`
+	Type       string   `json:"type"`
+	Blob       string   `json:"blob"`
+	Size       int64    `json:"size"`
+	Mtime      int64    `json:"mtime"`
+	From       string   `json:"from,omitempty"`
+	Local      bool     `json:"local"`
+	Cached     bool     `json:"cached,omitempty"`
+	Available  *bool    `json:"available,omitempty"`
 }
 
 var formats = map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp", ".heic": "image/heic", ".avif": "image/avif", ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".m4v": "video/mp4"}
@@ -101,6 +107,7 @@ func (g *gallery) list(ctx context.Context, c sol.Call) (any, error) {
 	result := []item{}
 	dirs := []string{"Photos", imported}
 	byBlob := make(map[string]int)
+	paths := make(map[string][]string)
 	for len(dirs) > 0 {
 		dir := dirs[0]
 		dirs = dirs[1:]
@@ -121,6 +128,7 @@ func (g *gallery) list(ctx context.Context, c sol.Call) (any, error) {
 			}
 			if typ := media(e.Path); typ != "" && e.Blob != "" {
 				e.Type = typ
+				paths[e.Blob] = append(paths[e.Blob], e.Path)
 				if i, ok := byBlob[e.Blob]; ok {
 					if prefer(e, result[i]) {
 						result[i] = e
@@ -135,12 +143,28 @@ func (g *gallery) list(ctx context.Context, c sol.Call) (any, error) {
 	if err := g.decorate(ctx, result); err != nil {
 		return nil, err
 	}
-	sort.Slice(result, func(i, j int) bool {
-		if result[i].Captured == result[j].Captured {
-			return result[i].Path < result[j].Path
+	for i := range result {
+		p := &result[i]
+		if p.Captured != "" {
+			p.Taken, p.TakenFrom = p.Captured, takenMetadata
+		} else {
+			// Any copy of the exact bytes may carry the name. Prefer Sol's own capture name,
+			// then the earliest convention match, so the pick does not depend on the device.
+			for _, q := range paths[p.Blob] {
+				t, from := fromPath(q)
+				if t == "" {
+					continue
+				}
+				better := p.Taken == "" || (from == takenMetadata && p.TakenFrom != takenMetadata) ||
+					(from == p.TakenFrom && earlier(t, p.Taken))
+				if better {
+					p.Taken, p.TakenFrom = t, from
+				}
+			}
 		}
-		return result[i].Captured > result[j].Captured
-	})
+		classify(p, paths[p.Blob])
+	}
+	sort.SliceStable(result, func(i, j int) bool { return newest(result[i], result[j]) })
 	return map[string]any{"items": result, "backup_format": 2}, nil
 }
 
@@ -159,6 +183,11 @@ func (g *gallery) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	var f item
 	if typ == "" || g.files(r.Context(), "read", p, &f) != nil || f.Path != p || f.Blob == "" || f.Blob != r.URL.Query().Get("v") {
+		http.NotFound(w, r)
+		return
+	}
+	// A preview made in the page (a video poster) may read only bytes already on this device.
+	if r.URL.Query().Has("cached") && !f.Cached {
 		http.NotFound(w, r)
 		return
 	}

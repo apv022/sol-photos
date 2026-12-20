@@ -1,6 +1,8 @@
 import '/kit/kit.js';
 import {call} from '/sol.js';
-import {tile, source, captureDay} from './media.js';
+import {tile, order, dayKey, dayLabel, matches, FILTERS} from './media.js';
+import {queue, load, save} from './posters.js';
+import {viewer} from './viewer.js';
 
 const $ = id => document.getElementById(id);
 const native = window.SolAndroid;
@@ -23,50 +25,70 @@ window.addEventListener('sol-photos', () => {
   if (!document.hidden && $('state').textContent.includes('Up to date')) refresh();
 });
 
+const posters = queue();
 const dialog = document.querySelector('dialog');
+const view = viewer({
+  name: $('name'), preview: $('preview'), loading: $('loading'), progress: $('progress'), loaded: $('loaded'),
+  notice: $('notice'), retry: $('retry'), external: $('external'), download: $('download'),
+}, {
+  posters: item => load(item.blob),
+  // A video played on tap leaves a poster behind for its tile.
+  saved: async (item, found) => {
+    await save(item.blob, found);
+    for (const old of document.querySelectorAll('.tile')) {
+      if (old.dataset.blob === item.blob) old.replaceWith(makeTile(item));
+    }
+  },
+});
 function open(item) {
-  const video = item.type.startsWith('video/');
-  const el = document.createElement(video ? 'video' : 'img');
-  el.controls = true;
-  el.alt = item.path;
-  el.onerror = () => { if (el.isConnected) $('preview').textContent = 'Preview unavailable. Try downloading the original.'; };
-  el.src = source(item);
-  $('name').textContent = item.path.split('/').pop();
-  $('download').href = el.src + '&download=1';
-  $('preview').replaceChildren(el);
-  dialog.showModal();
+  view.show(item);
+  if (!dialog.open) dialog.showModal();
 }
 $('close').onclick = () => dialog.close();
-dialog.onclose = () => { if (!dialog.open) $('preview').replaceChildren(); };
+dialog.onclose = () => { if (!dialog.open) view.close(); };
+const makeTile = item => tile(item, open, {probeCache: !!native?.photoStatus, posters});
+
+let filter = sessionStorage.getItem('photos.filter') || 'all';
+for (const [id, label] of FILTERS) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = label;
+  b.dataset.filter = id;
+  b.onclick = () => { filter = id; sessionStorage.setItem('photos.filter', id); show(); };
+  $('filters').append(b);
+}
 
 let items = [], cursor = 0, day, grid;
 function more() {
   for (const item of items.slice(cursor, cursor + 120)) {
-    const date = captureDay(item);
-    if (day !== date) {
-      day = date;
+    const key = dayKey(item);
+    if (day !== key || !grid) {
+      day = key;
       const h = document.createElement('h2');
-      h.textContent = day;
+      h.textContent = dayLabel(key);
       grid = document.createElement('div');
       grid.className = 'grid';
-      $('timeline').append(h,grid);
+      $('timeline').append(h, grid);
     }
-    grid.append(tile(item,open,!!native?.photoStatus));
+    grid.append(makeTile(item));
     cursor++;
   }
   $('more').hidden = cursor >= items.length;
 }
 let all = [];
-function showAlbum() {
+function show() {
+  for (const b of $('filters').children) b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
   const album = $('album').value;
-  items = album ? all.filter(i => i.albums.includes(album)) : all;
-  $('summary').textContent = items.length ? items.length + (items.length === 1 ? ' item' : ' items') : 'No photos yet. Add a photo or video to SolDrive/Photos.';
+  items = order(all.filter(i => matches(i, filter) && (!album || i.albums.includes(album))));
+  const empty = all.length ? 'Nothing here yet.' : 'No photos yet. Add a photo or video to SolDrive/Photos.';
+  $('summary').textContent = items.length ? items.length + (items.length === 1 ? ' item' : ' items') : empty;
   $('timeline').replaceChildren();
   cursor = 0;
   day = null;
+  grid = null;
   more();
 }
-$('album').onchange = showAlbum;
+$('album').onchange = show;
 let again = false;
 async function refresh() {
   status();
@@ -78,12 +100,13 @@ async function refresh() {
     const counts = new Map();
     for (const item of all) for (const label of item.albums)
       counts.set(label, (counts.get(label) || 0) + 1);
-    $('album').replaceChildren(new Option('All photos and videos', ''));
+    $('album').replaceChildren(new Option('All albums', ''));
     for (const label of [...counts.keys()].sort((a,b) => a.localeCompare(b)))
       $('album').add(new Option(label + ' · ' + counts.get(label), label));
     if (counts.has(prior)) $('album').value = prior;
-    $('filter').hidden = !counts.size;
-    showAlbum();
+    $('filter').hidden = counts.size < 2;
+    if (counts.size < 2) $('album').value = '';
+    show();
   } catch {
     $('summary').textContent = 'Could not read Photos. Check that Files is running and refresh.';
   } finally {
@@ -93,5 +116,5 @@ async function refresh() {
 }
 $('refresh').onclick = refresh;
 $('more').onclick = more;
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !dialog.open) refresh(); });
 refresh();
