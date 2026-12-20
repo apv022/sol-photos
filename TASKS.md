@@ -1,4 +1,7 @@
 # Photos
+n## Android album backup
+- [x] Merge exact blobs across albums. Keep capture date and album labels in a private feed. Serve bounded cache-only thumbnails for Android and guard rapid reopen.
+
 
 ## Local staging, 2026-12-19
 

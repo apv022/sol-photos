@@ -6,10 +6,12 @@
   "exec": "builtin:photos",
   "ui": "/",
   "icon": "icon.svg",
-  "scopes": ["actions", "blobs"],
+  "scopes": ["actions", "blobs", "feeds"],
   "runs_on": ["any"],
   "actions": [
-    {"name": "photos.list", "description": "Rebuild the timeline from Files, newest first.",
-     "input": {"type": "object"}, "effect": "read", "columns": ["path", "size", "mtime"]}
+    {"name": "photos.list", "description": "Rebuild the timeline from Files, newest known capture first.",
+     "input": {"type": "object"}, "effect": "read", "columns": ["path", "size", "captured", "albums"]},
+    {"name":"photos.record_source","description":"Associate a private album and optional capture time with an existing Files photo or video.",
+     "effect":"write","input":{"type":"object","required":["path","blob","album"],"properties":{"path":{"type":"string"},"blob":{"type":"string"},"album":{"type":"string"},"captured":{"type":"string"}}}}
   ]
 }

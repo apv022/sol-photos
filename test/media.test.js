@@ -48,3 +48,13 @@ test('Online-only photos wait for a tap before requesting bytes', () => {
   const local = tile({...item, local:true}, () => {});
   assert.ok(local.querySelector('img').getAttribute('src').startsWith('/thumb?'));
 });
+
+test('Android probes only the cache for a non-mirrored PNG', () => {
+  const item = {path:'Photos/a.png',blob:'sha256:42',type:'image/png',local:false};
+  const b = tile(item, () => {}, true);
+  const img = b.querySelector('img');
+  assert.ok(img.getAttribute('src').startsWith('/thumb?'));
+  img.onerror();
+  assert.equal(b.textContent,'a.png');
+  assert.equal(b.querySelector('img'),null);
+});

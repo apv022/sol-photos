@@ -36,15 +36,17 @@ var ManifestJSON []byte
 var assets embed.FS
 
 type item struct {
-	Path      string `json:"path"`
-	Type      string `json:"type"`
-	Blob      string `json:"blob"`
-	Size      int64  `json:"size"`
-	Mtime     int64  `json:"mtime"`
-	From      string `json:"from,omitempty"`
-	Local     bool   `json:"local"`
-	Cached    bool   `json:"cached,omitempty"`
-	Available *bool  `json:"available,omitempty"`
+	Captured  string   `json:"captured,omitempty"`
+	Albums    []string `json:"albums,omitempty"`
+	Path      string   `json:"path"`
+	Type      string   `json:"type"`
+	Blob      string   `json:"blob"`
+	Size      int64    `json:"size"`
+	Mtime     int64    `json:"mtime"`
+	From      string   `json:"from,omitempty"`
+	Local     bool     `json:"local"`
+	Cached    bool     `json:"cached,omitempty"`
+	Available *bool    `json:"available,omitempty"`
 }
 
 var formats = map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp", ".heic": "image/heic", ".avif": "image/avif", ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".m4v": "video/mp4"}
@@ -72,10 +74,15 @@ func media(p string) string {
 }
 
 type gallery struct {
-	api    sol.API
-	slots  chan struct{}
-	mu     sync.Mutex
-	thumbs map[string][]byte
+	sourceMu sync.Mutex
+	feed     string
+	pos      uint64
+	sources  map[string]map[source]bool
+	probes   chan struct{}
+	api      sol.API
+	slots    chan struct{}
+	mu       sync.Mutex
+	thumbs   map[string][]byte
 }
 
 func (g *gallery) files(ctx context.Context, action, p string, out any) error {
@@ -125,19 +132,31 @@ func (g *gallery) list(ctx context.Context, c sol.Call) (any, error) {
 			}
 		}
 	}
+	if err := g.decorate(ctx, result); err != nil {
+		return nil, err
+	}
 	sort.Slice(result, func(i, j int) bool {
-		if result[i].Mtime == result[j].Mtime {
+		if result[i].Captured == result[j].Captured {
 			return result[i].Path < result[j].Path
 		}
-		return result[i].Mtime > result[j].Mtime
+		return result[i].Captured > result[j].Captured
 	})
-	return map[string]any{"items": result}, nil
+	return map[string]any{"items": result, "backup_format": 2}, nil
 }
 
 // Resolve through Files on each request. A supplied hash alone is never authority.
 func (g *gallery) serve(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Query().Get("path")
 	typ := media(p)
+	// Bound concurrent Files metadata checks, including cache-only Android tiles.
+	if r.URL.Path == "/thumb" {
+		select {
+		case g.probes <- struct{}{}:
+			defer func() { <-g.probes }()
+		case <-r.Context().Done():
+			return
+		}
+	}
 	var f item
 	if typ == "" || g.files(r.Context(), "read", p, &f) != nil || f.Path != p || f.Blob == "" || f.Blob != r.URL.Query().Get("v") {
 		http.NotFound(w, r)
@@ -228,9 +247,10 @@ func handler(api sol.API) http.Handler {
 	if err != nil {
 		panic(err)
 	}
-	g := &gallery{api: api, slots: make(chan struct{}, 1), thumbs: map[string][]byte{}}
+	g := &gallery{api: api, probes: make(chan struct{}, 4), slots: make(chan struct{}, 1), thumbs: map[string][]byte{}}
 	actions := sol.NewActions(m)
 	actions.Handle("photos.list", g.list)
+	actions.Handle("photos.record_source", g.record)
 	mux := http.NewServeMux()
 	mux.Handle("POST /_sol/actions/", actions)
 	mux.HandleFunc("GET /original", g.serve)

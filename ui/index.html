@@ -9,13 +9,16 @@
 <header><sol-nav></sol-nav><h1>Photos</h1><button id="refresh" class="ghost">Refresh</button></header>
 <main>
 <section id="backup" hidden>
-<h2>Camera backup</h2>
-<p>Choose Camera or another album to back up existing and new photos and videos automatically. Originals stay on this phone. Allow full album access to include new shots. Original files can include location metadata.</p>
+<h2>Photo backup</h2>
+<strong id="sources"></strong>
+<p id="state" role="status"></p>
+<div class="controls"><button class="primary" id="choose">Enable backup</button><button class="ghost" id="off">Turn off</button></div>
 <label><input id="wifi" type="checkbox" checked> Import on Wi-Fi only</label>
-<p>Files syncs separately using Sol’s network settings. Android schedules checks and may delay them. After a force-stop, reopen Sol.</p>
-<button class="primary" id="choose">Enable backup</button> <button class="ghost" id="off">Turn off</button>
-<p role="status" id="state"></p>
+<details><summary>How backup works</summary>
+<p>Selected photos and videos go into SolDrive/Photos. Originals stay on the phone and may include location metadata. Files syncs separately. Android can delay imports. Reopen Sol after a force stop.</p>
+</details>
 </section>
+<label id="filter" hidden>Album <select id="album"></select></label>
 <p id="summary" role="status"></p>
 <div id="timeline"></div>
 <button id="more" hidden>Show more</button>
