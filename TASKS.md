@@ -1,5 +1,9 @@
 # Photos
-n## Android album backup
+## Continuous timeline and adjacent viewer
+
+- [x] Reduce temporary allocations during cold thumbnail generation, keep one decoder and check cache again after waiting. Benchmark read, decode and cache hits.
+
+## Android album backup
 - [x] Merge exact blobs across albums. Keep capture date and album labels in a private feed. Serve bounded cache-only thumbnails for Android and guard rapid reopen.
 
 ## Android timeline and video, 2026-12-20

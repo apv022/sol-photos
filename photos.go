@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"image"
+	"image/color"
 	_ "image/gif"
 	"image/jpeg"
 	_ "image/png"
@@ -235,24 +236,51 @@ func (g *gallery) thumbnail(ctx context.Context, b *blobReader) []byte {
 	case <-ctx.Done():
 		return nil
 	}
-	data, err := io.ReadAll(io.LimitReader(b, 32<<20))
-	if err != nil {
-		return nil
+	// A previous request for the same blob may have filled the cache
+	// while this one waited for the decoder.
+	g.mu.Lock()
+	hit = g.thumbs[b.hash]
+	g.mu.Unlock()
+	if hit != nil || ctx.Err() != nil {
+		return hit
 	}
-	c, _, err := image.DecodeConfig(bytes.NewReader(data))
+	// Replay just the bytes consumed by DecodeConfig. Do not keep a
+	// second complete copy of a large original during pixel decoding.
+	var header bytes.Buffer
+	input := io.LimitReader(b, 32<<20)
+	c, _, err := image.DecodeConfig(io.TeeReader(input, &header))
 	if err != nil || c.Height <= 0 || c.Width <= 0 || c.Width > 24_000_000/c.Height {
 		return nil
 	}
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, _, err := image.Decode(io.MultiReader(&header, input))
 	if err != nil {
 		return nil
 	}
 	edge := min(320, c.Width, c.Height)
 	out := image.NewRGBA(image.Rect(0, 0, edge, edge))
 	side := min(c.Width, c.Height)
+	// Avoid boxing two color.Color values per output pixel on common
+	// JPEG and PNG paths. Retain the reference conversion for other decoders.
 	for y := 0; y < edge; y++ {
+		if ctx.Err() != nil {
+			return nil
+		}
+		sy := (c.Height-side)/2 + y*side/edge
 		for x := 0; x < edge; x++ {
-			out.Set(x, y, img.At((c.Width-side)/2+x*side/edge, (c.Height-side)/2+y*side/edge))
+			sx := (c.Width-side)/2 + x*side/edge
+			switch v := img.(type) {
+			case *image.YCbCr:
+				pix := v.YCbCrAt(sx, sy)
+				r, g, b := color.YCbCrToRGB(pix.Y, pix.Cb, pix.Cr)
+				out.SetRGBA(x, y, color.RGBA{r, g, b, 255})
+			case *image.RGBA:
+				out.SetRGBA(x, y, v.RGBAAt(sx, sy))
+			case *image.NRGBA:
+				r, g, b, a := v.NRGBAAt(sx, sy).RGBA()
+				out.SetRGBA(x, y, color.RGBA{uint8(r >> 8), uint8(g >> 8), uint8(b >> 8), uint8(a >> 8)})
+			default:
+				out.Set(x, y, v.At(sx, sy))
+			}
 		}
 	}
 	var buf bytes.Buffer
