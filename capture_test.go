@@ -21,6 +21,9 @@ func TestFromPath(t *testing.T) {
 		{"Photos/2026-12-20T04-30-00.000Z--" + hash('a')[7:] + ".png", "2026-12-20T04:30:00.000Z", takenMetadata},
 		{"Photos/2026-12-19T23-00-00.250--" + hash('a')[7:] + "-3.jpg", "2026-12-19T23:00:00.250", takenMetadata},
 		{"Photos/Undated--" + hash('a')[7:] + ".png", "", ""},
+		{"Photos/Pixel/Pictures/Screenshots/Screenshot_20261223_000102_Chrome.png", "2026-12-23T00:01:02.000", takenFilename},
+		{"Photos/screenshot_2026-12-23_00-01-02.png", "2026-12-23T00:01:02.000", takenFilename},
+		{"Photos/Screenshot_20261223_240000.png", "", ""},
 		// Earlier backups kept the original stem in front of a 24-digit hash suffix.
 		{"Photos/Android-1/2024/03/06/Screenshot_20240305-221530-aaaaaaaaaaaaaaaaaaaaaaaa.png", "2024-03-05T22:15:30.000", takenFilename},
 		{"Nextcloud Import/Photos/Screenshot_20240305-221530_Chrome.png", "2024-03-05T22:15:30.000", takenFilename},

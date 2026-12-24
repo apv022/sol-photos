@@ -26,9 +26,9 @@ var (
 		utc    bool
 	}{
 		// Android SystemUI: Screenshot_20240305-221530[_App].png, local wall time.
-		{regexp.MustCompile(`^Screenshot_(\d{8})-(\d{6})(?:[^0-9]|$)`), "20060102150405", false},
+		{regexp.MustCompile(`(?i)^Screenshot_(\d{8})[-_](\d{6})(?:[^0-9]|$)`), "20060102150405", false},
 		// Several Android skins: Screenshot_2024-03-05-22-15-30[-123][_pkg].jpg, local wall time.
-		{regexp.MustCompile(`^Screenshot_(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})(?:[^0-9]|$)`), "20060102150405", false},
+		{regexp.MustCompile(`(?i)^Screenshot_(\d{4})-(\d{2})-(\d{2})[-_](\d{2})-(\d{2})-(\d{2})(?:[^0-9]|$)`), "20060102150405", false},
 		// Pixel Camera: PXL_20240305_221530123[.MP][~2].jpg names the UTC time in milliseconds.
 		{regexp.MustCompile(`^PXL_(\d{8})_(\d{9})(?:[^0-9]|$)`), "20060102150405.000", true},
 		// AOSP Camera and many OEM cameras: IMG_20240305_221530.jpg and VID_…, local wall time.

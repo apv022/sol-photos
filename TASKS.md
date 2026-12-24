@@ -1,4 +1,8 @@
 # Photos
+## Screenshot discovery
+
+- [x] Recognize Android screenshot clock variants in nested folders. Refresh visible timelines on Files tree and private source changes, deferring while the viewer is open.
+
 ## Continuous timeline and adjacent viewer
 
 - [x] Reduce temporary allocations during cold thumbnail generation, keep one decoder and check cache again after waiting. Benchmark read, decode and cache hits.

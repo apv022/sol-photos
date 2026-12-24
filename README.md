@@ -5,7 +5,7 @@ SolDrive/Nextcloud Import/Photos. Identical Files blob hashes produce one tile.
 An on-device copy wins, followed by a path under Photos, then alphabetical order.
 This changes the view only. It never deletes, moves or uploads a duplicate.
 An online-only item shows a placeholder until you open it.
-Photos rebuilds a timeline from files.list on open and Refresh, newest capture first, grouped by local date.
+Photos rebuilds a timeline from files.list on open, Refresh and changes to Files or backup metadata, newest capture first, grouped by local date.
 A capture time comes from the private feed, Sol's own capture name, or a verified camera or screenshot
 file name. Anything else appears under Undated. Sync and modification times never date an item.
 Filters show All, Camera, Screenshots or Videos. The private sources feed stores album labels and capture times keyed by blob. Android probes only the bounded thumbnail route for non-mirrored images.

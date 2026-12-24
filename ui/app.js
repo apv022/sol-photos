@@ -145,6 +145,28 @@ async function refresh() {
     if (again) { again=false; refresh(); }
   }
 }
+// Files and private album metadata can arrive in either order. Coalesce
+// bursts without postponing updates indefinitely during a large import.
+let pending;
+function changed() {
+  if (document.hidden || pending) return;
+  pending=setTimeout(()=>{
+    pending=null;
+    if (!document.hidden) refresh();
+  },500);
+}
+const changes=new EventSource('/_sol/v1/events?files=1');
+for (const kind of ['files','entry','feed']) changes.addEventListener(kind,changed);
+// Close the race between loading the initial snapshot and subscribing.
+// A reconnect also covers a daemon restart or an expired event cursor.
+let started=false;
+function start() {
+  if (started) return;
+  started=true;
+  refresh();
+}
+changes.onopen=()=>started ? changed() : start();
+changes.onerror=start;
+setTimeout(start,1000); // A blocked stream must not hold up the first view.
 $('refresh').onclick=refresh;
-document.addEventListener('visibilitychange',()=>{ if (!document.hidden && !dialog.open) refresh(); });
-refresh();
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden) refresh(); });
