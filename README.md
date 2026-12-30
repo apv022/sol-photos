@@ -1,6 +1,17 @@
 # Sol Photos
 
-This is a staged app. Files owns the originals in SolDrive/Photos and
+Open **Photos** to browse images already in Files. Items without a reliable capture date appear under **Undated**. Open a tile to view it, or use Files to manage its original.
+
+<p align="center">
+<a href="docs/tour/sol-photos-light.webp"><img src="docs/tour/sol-photos-light.webp" alt="Gallery of original landscape illustrations" width="75%"></a>
+<a href="docs/tour/sol-phone-photos-light.webp"><img src="docs/tour/sol-phone-photos-light.webp" alt="The same pictures at phone width" width="21%"></a>
+</p>
+
+*Bundled with [Sol 0.3.42](https://github.com/apv022/sol/releases/tag/v0.3.42). Desktop and phone-width browser views use synthetic data and a local build with loopback app connections.*
+
+## How the gallery is built
+
+Files owns the originals in SolDrive/Photos and
 SolDrive/Nextcloud Import/Photos. Identical Files blob hashes produce one tile.
 An on-device copy wins, followed by a path under Photos, then alphabetical order.
 This changes the view only. It never deletes, moves or uploads a duplicate.
